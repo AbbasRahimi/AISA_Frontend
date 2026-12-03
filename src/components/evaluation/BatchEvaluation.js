@@ -2,7 +2,12 @@ import React, { useState, useEffect } from 'react';
 import apiService from '../../services/api';
 import BatchEvaluationResults from './BatchEvaluationResults';
 import LLMComparisonResults from './LLMComparisonResults';
-import { LLMProvider } from '../../models';
+import {
+  EMPTY_LLM_MODELS,
+  getLlmModelsForProvider,
+  LLM_PROVIDER_OPTIONS,
+  LLMProvider,
+} from '../../models';
 import {
   DEFAULT_LLM_FUNCTION,
   DEFAULT_LLM_SUBSCRIPTION_STATUS,
@@ -13,7 +18,7 @@ import {
 const BatchEvaluation = () => {
   const [seedPapers, setSeedPapers] = useState([]);
   const [allPrompts, setAllPrompts] = useState([]);
-  const [llmModels, setLlmModels] = useState({ chatgpt_models: [], gemini_models: [] });
+  const [llmModels, setLlmModels] = useState(EMPTY_LLM_MODELS);
   const [selectedSeedPaper, setSelectedSeedPaper] = useState(null);
   const [selectedPrompt, setSelectedPrompt] = useState(null);
   const [selectedLlmProvider, setSelectedLlmProvider] = useState(LLMProvider.CHATGPT);
@@ -34,9 +39,7 @@ const BatchEvaluation = () => {
   // Update available models when provider changes
   useEffect(() => {
     if (llmModels) {
-      const models = selectedLlmProvider === LLMProvider.CHATGPT 
-        ? llmModels.chatgpt_models 
-        : llmModels.gemini_models;
+      const models = getLlmModelsForProvider(llmModels, selectedLlmProvider);
       if (models.length > 0 && !models.includes(selectedLlmModel)) {
         setSelectedLlmModel(models[0]);
       }
@@ -79,7 +82,10 @@ const BatchEvaluation = () => {
         prompts: promptsData.length,
         executions: executionsData.length,
         chatgptModels: llmModelsData.chatgpt_models?.length || 0,
-        geminiModels: llmModelsData.gemini_models?.length || 0
+        geminiModels: llmModelsData.gemini_models?.length || 0,
+        groqModels: llmModelsData.groq_models?.length || 0,
+        cohereModels: llmModelsData.cohere_models?.length || 0,
+        llmKiwiModels: llmModelsData.llm_kiwi_models?.length || 0,
       });
       
       setSeedPapers(seedPapersData);
@@ -87,7 +93,7 @@ const BatchEvaluation = () => {
       setLlmModels(llmModelsData);
       
       // Set default model if available
-      if (llmModelsData.chatgpt_models.length > 0) {
+      if (llmModelsData.chatgpt_models?.length > 0) {
         setSelectedLlmModel(llmModelsData.chatgpt_models[0]);
       }
     } catch (err) {
@@ -204,7 +210,7 @@ const BatchEvaluation = () => {
     setSelectedSeedPaper(null);
     setSelectedPrompt(null);
     setSelectedLlmProvider(LLMProvider.CHATGPT);
-    if (llmModels.chatgpt_models.length > 0) {
+    if (llmModels.chatgpt_models?.length > 0) {
       setSelectedLlmModel(llmModels.chatgpt_models[0]);
     } else {
       setSelectedLlmModel('');
@@ -217,9 +223,7 @@ const BatchEvaluation = () => {
   };
 
   // Get available models for selected provider
-  const availableModels = selectedLlmProvider === LLMProvider.CHATGPT 
-    ? llmModels.chatgpt_models 
-    : llmModels.gemini_models;
+  const availableModels = getLlmModelsForProvider(llmModels, selectedLlmProvider);
 
   // Filter seed papers based on selected LLM system
   const [filteredSeedPapers, setFilteredSeedPapers] = React.useState(seedPapers);
@@ -249,7 +253,7 @@ const BatchEvaluation = () => {
         const matchedSystem =
           systems.find(
             (s) =>
-              s?.name === selectedLlmProvider &&
+              String(s?.name || '').toLowerCase() === String(selectedLlmProvider || '').toLowerCase() &&
               (s?.function || DEFAULT_LLM_FUNCTION) === selectedLlmFunction &&
               s?.model_version === selectedLlmModel &&
               (s?.subscription_status || DEFAULT_LLM_SUBSCRIPTION_STATUS) === selectedLlmSubscription
@@ -367,8 +371,11 @@ const BatchEvaluation = () => {
                     onChange={(e) => setSelectedLlmProvider(e.target.value)}
                     required
                   >
-                    <option value={LLMProvider.CHATGPT}>ChatGPT</option>
-                    <option value={LLMProvider.GEMINI}>Gemini</option>
+                    {LLM_PROVIDER_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="col-md-6">

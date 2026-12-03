@@ -10,8 +10,8 @@ export const POLL_INTERVAL_MS = 1000;
 export const STATUS_POLL_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
 /** Wait before falling back from WebSocket to SSE/poll. */
 export const WORKFLOW_WS_CONNECT_TIMEOUT_MS = 5000;
-/** Max time with no status/progress change before the UI gives up on a live workflow. */
-export const WORKFLOW_MAX_WAIT_MS = 10 * 60 * 1000; // 10 minutes
+/** Max time the UI waits for a live workflow to reach a terminal status (1500s). */
+export const WORKFLOW_MAX_WAIT_MS = 1500 * 1000;
 
 // Allow the backend enough time to create the execution record and start returning status.
 // This is important when LLM inference + backend processing can take several minutes.

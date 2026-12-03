@@ -10,6 +10,9 @@ import SilentSeedPaperExistenceReverify from './SilentSeedPaperExistenceReverify
 import SeedPaperExecutionMetrics from './SeedPaperExecutionMetrics';
 import SeedPaperCitationsTab from './seedPaperCitations/SeedPaperCitationsTab';
 import ExecutionCompareTab from './ExecutionCompareTab';
+import MetamorphicTestTab from './metamorphic/MetamorphicTestTab';
+import MetamorphicAutoTab from './metamorphic/MetamorphicAutoTab';
+import MetamorphicReportTab from './metamorphic/MetamorphicReportTab';
 import ReportsTab from '../reports/ReportsTab';
 import {
   isLegacyCitationsDeepLink,
@@ -25,6 +28,7 @@ function resolveInitialTab(searchParams) {
 const EvaluationMetricsGuide = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => resolveInitialTab(searchParams));
+  const [reportFocus, setReportFocus] = useState(null);
   const [executions, setExecutions] = useState([]);
   const [selectedExecution, setSelectedExecution] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -52,6 +56,15 @@ const EvaluationMetricsGuide = () => {
     }
     setSearchParams(params, { replace: true });
   }, [searchParams, setSearchParams]);
+
+  const openMetamorphicResult = useCallback((seedPaperId, resultId) => {
+    setReportFocus((prev) => ({
+      token: (prev?.token || 0) + 1,
+      seedPaperId: Number(seedPaperId),
+      resultId: Number(resultId),
+    }));
+    handleTabChange('metamorphicReport');
+  }, [handleTabChange]);
 
   // Load executions on component mount
   useEffect(() => {
@@ -196,6 +209,36 @@ const EvaluationMetricsGuide = () => {
             </li>
             <li className="nav-item" role="presentation">
               <button
+                className={`nav-link ${activeTab === 'metamorphicTest' ? 'active' : ''}`}
+                onClick={() => handleTabChange('metamorphicTest')}
+                type="button"
+                role="tab"
+              >
+                <i className="fas fa-exchange-alt"></i> Metamorphic test
+              </button>
+            </li>
+            <li className="nav-item" role="presentation">
+              <button
+                className={`nav-link ${activeTab === 'metamorphicAuto' ? 'active' : ''}`}
+                onClick={() => handleTabChange('metamorphicAuto')}
+                type="button"
+                role="tab"
+              >
+                <i className="fas fa-robot"></i> Metamorphic auto
+              </button>
+            </li>
+            <li className="nav-item" role="presentation">
+              <button
+                className={`nav-link ${activeTab === 'metamorphicReport' ? 'active' : ''}`}
+                onClick={() => handleTabChange('metamorphicReport')}
+                type="button"
+                role="tab"
+              >
+                <i className="fas fa-table"></i> Metamorphic report
+              </button>
+            </li>
+            <li className="nav-item" role="presentation">
+              <button
                 className={`nav-link ${activeTab === 'batch' ? 'active' : ''}`}
                 onClick={() => handleTabChange('batch')}
                 type="button"
@@ -296,6 +339,24 @@ const EvaluationMetricsGuide = () => {
             {activeTab === 'executionCompare' && (
               <div>
                 <ExecutionCompareTab />
+              </div>
+            )}
+
+            {activeTab === 'metamorphicTest' && (
+              <div>
+                <MetamorphicTestTab />
+              </div>
+            )}
+
+            {activeTab === 'metamorphicAuto' && (
+              <div>
+                <MetamorphicAutoTab onOpenResult={openMetamorphicResult} />
+              </div>
+            )}
+
+            {activeTab === 'metamorphicReport' && (
+              <div>
+                <MetamorphicReportTab focusRequest={reportFocus} />
               </div>
             )}
 

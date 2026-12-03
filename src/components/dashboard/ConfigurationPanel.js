@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { AuthoritativeVerificationMode, ComparisonProfilePurpose, LLMProvider } from '../../models';
+import {
+  AuthoritativeVerificationMode,
+  ComparisonProfilePurpose,
+  getLlmModelsForProvider,
+  LLM_PROVIDER_OPTIONS,
+} from '../../models';
 import {
   DEFAULT_LLM_FUNCTION,
   DEFAULT_LLM_SUBSCRIPTION_STATUS,
@@ -51,9 +56,7 @@ const ConfigurationPanel = ({
 }) => {
   const [isPromptExpanded, setIsPromptExpanded] = useState(false);
 
-  const availableModels = selectedLlmProvider === LLMProvider.CHATGPT 
-    ? llmModels.chatgpt_models 
-    : llmModels.gemini_models;
+  const availableModels = getLlmModelsForProvider(llmModels, selectedLlmProvider);
 
   // Filter prompts based on selected seed paper
   const filteredPrompts = selectedSeedPaper
@@ -294,8 +297,11 @@ const ConfigurationPanel = ({
                 onChange={(e) => setSelectedLlmProvider(e.target.value)}
                 required
               >
-                <option value={LLMProvider.CHATGPT}>ChatGPT</option>
-                <option value={LLMProvider.GEMINI}>Gemini</option>
+                {LLM_PROVIDER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="col-6">
@@ -351,7 +357,7 @@ const ConfigurationPanel = ({
             </div>
           </div>
           <div className="form-text">
-            Optional workflow fields sent as <code>function</code> and <code>subscription_status</code> (defaults: main / unknown).
+            Optional workflow fields sent as <code>function</code> and <code>subscription_status</code> (defaults: main / free).
           </div>
         </div>
 

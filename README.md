@@ -7,7 +7,7 @@ A modern React.js frontend for the Literature Search Auto Validation API, provid
 - **Seed Paper Management**: Upload and manage BibTeX files for seed papers
 - **Ground Truth References**: Add and manage reference datasets for validation
 - **Prompt Management**: Upload and select prompts for LLM interactions
-- **LLM Configuration**: Support for ChatGPT and Gemini models
+- **LLM Configuration**: Support for ChatGPT, Gemini, Groq, Cohere, and llm.kiwi models
 - **Workflow Execution**: Execute complete literature search workflows
 - **Real-time Progress**: Monitor workflow execution with live updates
 - **Results Visualization**: View LLM responses, verification results, and comparisons
@@ -116,7 +116,7 @@ src/
 - Select or upload a seed paper (BibTeX format)
 - Add ground truth references for validation
 - Select or upload a prompt for LLM interaction
-- Choose LLM provider (ChatGPT/Gemini) and model
+- Choose LLM provider (ChatGPT / Gemini / Groq / Cohere / llm.kiwi) and model
 
 ### 2. Workflow Execution
 - Click "Execute Workflow" to start the literature search process

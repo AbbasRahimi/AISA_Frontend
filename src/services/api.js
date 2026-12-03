@@ -3,6 +3,7 @@ import {
   STATUS_POLL_TIMEOUT_MS,
   SUBTRACT_MATCHES_JOB_CREATE_TIMEOUT_MS,
   SUBTRACT_MATCHES_JOB_RESULTS_TIMEOUT_MS,
+  WORKFLOW_MAX_WAIT_MS,
 } from '../utils/constants';
 import {
   appendCitationParserFields,
@@ -546,7 +547,7 @@ class ApiService {
     return this.request('/api/workflow/execute', {
       method: 'POST',
       body: JSON.stringify(workflowRequest),
-      timeout: 600000, // 10 minutes timeout for workflow execution
+      timeout: WORKFLOW_MAX_WAIT_MS,
     });
   }
 
@@ -616,7 +617,7 @@ class ApiService {
 
   async getExecutionResults(executionId) {
     // Results may require additional time to be assembled after completion.
-    return this.request(`/api/workflow/${executionId}/results`, { timeout: 600000 });
+    return this.request(`/api/workflow/${executionId}/results`, { timeout: WORKFLOW_MAX_WAIT_MS });
   }
 
   async exportResults(executionId, format = 'json') {
@@ -1434,6 +1435,186 @@ class ApiService {
       latest_only: latestOnly,
     });
     return this.request(`/api/evaluation/executions/compare${query}`);
+  }
+
+  /**
+   * Compare citation sets from two executions against one metamorphic relation (MR1–MR9).
+   * OpenAPI: POST /api/evaluation/metamorphic/compare
+   * @param {{
+   *   source_execution_id: number,
+   *   follow_up_execution_id: number,
+   *   mr_id: string,
+   *   metamorphic_prompt_pair_id?: number|null,
+   *   verified_only?: boolean,
+   *   comparison_profile_id?: number|null,
+   *   include_partial?: boolean,
+   *   jaccard_high?: number|null,
+   *   jaccard_near_identical?: number|null,
+   *   jaccard_near_zero?: number|null,
+   *   added_constraint?: { max_year?: number }|null,
+   *   source_min_citations?: number|null,
+   *   follow_up_min_citations?: number|null,
+   *   save?: boolean,
+   * }} payload
+   * @returns {Promise<object>}
+   */
+  async metamorphicCompare(payload) {
+    return this.request('/api/evaluation/metamorphic/compare', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    });
+  }
+
+  /**
+   * Register a durable source/follow-up prompt pair for one MR on a seed paper.
+   * OpenAPI: POST /api/evaluation/metamorphic/pairs
+   * MR9 requires source_min_citations and a strictly larger follow_up_min_citations.
+   * added_constraint is optional and only allowed for MR3.
+   * @param {{
+   *   seed_paper_id: number,
+   *   source_prompt_id: number,
+   *   follow_up_prompt_id: number,
+   *   mr_id: string,
+   *   source_min_citations?: number,
+   *   follow_up_min_citations?: number,
+   *   added_constraint?: { max_year?: number }|null,
+   * }} payload
+   * @returns {Promise<object>}
+   */
+  async createMetamorphicPair(payload) {
+    return this.request('/api/evaluation/metamorphic/pairs', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    });
+  }
+
+  /**
+   * List metamorphic prompt pairs.
+   * OpenAPI: GET /api/evaluation/metamorphic/pairs
+   * @param {{
+   *   seed_paper_id?: number|null,
+   *   mr_id?: string|null,
+   *   source_prompt_id?: number|null,
+   * }} [filters]
+   * @returns {Promise<object[]|object>}
+   */
+  async listMetamorphicPairs({
+    seed_paper_id = null,
+    mr_id = null,
+    source_prompt_id = null,
+  } = {}) {
+    const query = buildQueryParams({
+      seed_paper_id,
+      mr_id,
+      source_prompt_id,
+    });
+    return this.request(`/api/evaluation/metamorphic/pairs${query}`);
+  }
+
+  /**
+   * OpenAPI: GET /api/evaluation/metamorphic/pairs/{id}
+   * @param {number} pairId
+   * @returns {Promise<object>}
+   */
+  async getMetamorphicPair(pairId) {
+    return this.request(`/api/evaluation/metamorphic/pairs/${encodeURIComponent(pairId)}`);
+  }
+
+  /**
+   * OpenAPI: DELETE /api/evaluation/metamorphic/pairs/{id}
+   * @param {number} pairId
+   * @returns {Promise<object|void>}
+   */
+  async deleteMetamorphicPair(pairId) {
+    return this.request(`/api/evaluation/metamorphic/pairs/${encodeURIComponent(pairId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  /**
+   * Prompts for a seed that are not registered as a follow-up.
+   * OpenAPI: GET /api/evaluation/metamorphic/source-prompts
+   * @param {number} seedPaperId
+   * @returns {Promise<object[]|object>}
+   */
+  async listMetamorphicSourcePrompts(seedPaperId) {
+    const query = buildQueryParams({ seed_paper_id: seedPaperId });
+    return this.request(`/api/evaluation/metamorphic/source-prompts${query}`);
+  }
+
+  /**
+   * Queue one automatic metamorphic run (source + follow-up workflows, then compares).
+   * OpenAPI: POST /api/evaluation/metamorphic/auto-runs
+   * Omit pair_ids to run every pair registered for the source prompt.
+   * @param {{
+   *   seed_paper_id: number,
+   *   source_prompt_id: number,
+   *   email: string,
+   *   llm_provider: string,
+   *   model_name: string,
+   *   function?: string,
+   *   subscription_status?: string,
+   *   pair_ids?: number[],
+   *   verified_only?: boolean,
+   *   comparison_profile_id?: number|null,
+   *   include_partial?: boolean,
+   * }} payload
+   * @returns {Promise<{ run_id: number, status: string, message?: string }>}
+   */
+  async createMetamorphicAutoRun(payload) {
+    return this.request('/api/evaluation/metamorphic/auto-runs', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    });
+  }
+
+  /**
+   * Poll an automatic metamorphic run until status is completed, partial, or failed.
+   * OpenAPI: GET /api/evaluation/metamorphic/auto-runs/{run_id}
+   * @param {number} runId
+   * @returns {Promise<object>}
+   */
+  async getMetamorphicAutoRun(runId) {
+    return this.request(`/api/evaluation/metamorphic/auto-runs/${encodeURIComponent(runId)}`);
+  }
+
+  /**
+   * Aggregate stored metamorphic test results.
+   * OpenAPI: GET /api/evaluation/metamorphic/report
+   * @param {{
+   *   seedPaperIds: number[],
+   *   mrIds?: string[]|null,
+   *   systemKeys?: string[]|null,
+   *   comparisonProfileId?: number|null,
+   *   includePartial?: boolean|null,
+   *   verifiedOnly?: boolean|null,
+   *   latestOnly?: boolean,
+   * }} filters
+   * @returns {Promise<object>}
+   */
+  async getMetamorphicReport({
+    seedPaperIds,
+    mrIds = null,
+    systemKeys = null,
+    comparisonProfileId = null,
+    includePartial = null,
+    verifiedOnly = null,
+    latestOnly = true,
+  }) {
+    const ids = Array.isArray(seedPaperIds) ? seedPaperIds : [];
+    if (ids.length === 0) {
+      throw new Error('At least one seed paper is required.');
+    }
+    const query = buildQueryParams({
+      seed_paper_ids: ids.join(','),
+      mr_ids: mrIds?.length ? mrIds.join(',') : null,
+      system_keys: systemKeys?.length ? systemKeys.join(',') : null,
+      comparison_profile_id: comparisonProfileId,
+      include_partial: includePartial,
+      verified_only: verifiedOnly,
+      latest_only: latestOnly,
+    });
+    return this.request(`/api/evaluation/metamorphic/report${query}`);
   }
 
   async getMetricsExplanation() {

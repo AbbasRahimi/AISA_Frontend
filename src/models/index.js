@@ -11,8 +11,56 @@ export const ExecutionStatus = {
 // LLM Provider Enum
 export const LLMProvider = {
   CHATGPT: 'chatgpt',
-  GEMINI: 'gemini'
+  GEMINI: 'gemini',
+  GROQ: 'groq',
+  COHERE: 'cohere',
+  LLM_KIWI: 'llm.kiwi',
+  OPENROUTER: 'openrouter',
 };
+
+/** Provider dropdown options for dashboard / evaluation UI */
+export const LLM_PROVIDER_OPTIONS = [
+  { value: LLMProvider.CHATGPT, label: 'ChatGPT' },
+  { value: LLMProvider.GEMINI, label: 'Gemini' },
+  { value: LLMProvider.GROQ, label: 'Groq' },
+  { value: LLMProvider.COHERE, label: 'Cohere' },
+  { value: LLMProvider.LLM_KIWI, label: 'llm.kiwi' },
+  { value: LLMProvider.OPENROUTER, label: 'OpenRouter' },
+];
+
+export const EMPTY_LLM_MODELS = {
+  chatgpt_models: [],
+  gemini_models: [],
+  groq_models: [],
+  cohere_models: [],
+  llm_kiwi_models: [],
+  openrouter_models: [],
+};
+
+/**
+ * @param {{chatgpt_models?: string[], gemini_models?: string[], groq_models?: string[], cohere_models?: string[], llm_kiwi_models?: string[], openrouter_models?: string[]}|null|undefined} llmModels
+ * @param {string} provider
+ * @returns {string[]}
+ */
+export function getLlmModelsForProvider(llmModels, provider) {
+  if (!llmModels) return [];
+  switch (provider) {
+    case LLMProvider.CHATGPT:
+      return llmModels.chatgpt_models || [];
+    case LLMProvider.GEMINI:
+      return llmModels.gemini_models || [];
+    case LLMProvider.GROQ:
+      return llmModels.groq_models || [];
+    case LLMProvider.COHERE:
+      return llmModels.cohere_models || [];
+    case LLMProvider.LLM_KIWI:
+      return llmModels.llm_kiwi_models || [];
+    case LLMProvider.OPENROUTER:
+      return llmModels.openrouter_models || [];
+    default:
+      return [];
+  }
+}
 
 // Seed Paper Response Model
 export const SeedPaperResponse = {
@@ -74,7 +122,11 @@ export const PromptResponse = {
 // LLM Model Response Model
 export const LLMModelResponse = {
   chatgpt_models: [],
-  gemini_models: []
+  gemini_models: [],
+  groq_models: [],
+  cohere_models: [],
+  llm_kiwi_models: [],
+  openrouter_models: [],
 };
 
 // LLM System (OpenAPI: LlmSystem)
@@ -128,7 +180,7 @@ export const WorkflowRequest = {
   model_name: '',
   /** @type {string|null} e.g. "main", "consensus" — omitted from JSON when null (server default: main). */
   function: null,
-  /** @type {string|null} e.g. "free", "premium", "unknown" — omitted when null (server default: unknown). */
+  /** @type {string|null} e.g. "free", "premium", "unknown" — omitted when null (server default: free). */
   subscription_status: null,
   comment: null,
   /** @type {'cascade'|'multi'|null} When null, omit from JSON so the server falls back to authoritative_verification_mode. */
@@ -457,6 +509,165 @@ export const EvaluationJobStatusResponse = {
   result: null,
 };
 
+/** Metamorphic relations for execution-pair comparison (MR1–MR9). */
+export const METAMORPHIC_RELATIONS = [
+  {
+    id: 'MR1',
+    name: 'Synonymous Replacement',
+    userAction: 'Synonyms in keywords',
+    summary: 'Keywords are replaced with synonyms. The citation set should stay largely the same.',
+    expected: 'Jaccard ≥ 0.6',
+    thresholds: 'Pass when Jaccard ≥ jaccard_high. Default jaccard_high is 0.6. A compare may override it; a blank value uses the backend default.',
+  },
+  {
+    id: 'MR2',
+    name: 'Criteria Reordering',
+    userAction: 'Permute inclusion/exclusion order',
+    summary: 'Inclusion and exclusion criteria are reordered without changing their meaning. The citation set should stay almost the same.',
+    expected: 'Jaccard ≥ 0.9',
+    thresholds: 'Pass when Jaccard ≥ jaccard_near_identical. Default jaccard_near_identical is 0.9. A compare may override it; a blank value uses the backend default.',
+  },
+  {
+    id: 'MR3',
+    name: 'Constraint Addition',
+    userAction: 'Add stricter exclusion (e.g. year cut-off)',
+    summary: 'A stricter exclusion is added, such as a publication-year cut-off. The follow-up set should only contain citations already in the source set.',
+    expected: 'Follow-up ⊆ source; optional max_year has no violators',
+    thresholds: 'No Jaccard cutoff. Pass when follow-up ⊆ source. If added_constraint.max_year is set, also fail when any follow-up citation is newer than that year.',
+  },
+  {
+    id: 'MR4',
+    name: 'Paraphrase of Research Question',
+    userAction: 'Paraphrase meaning-preserving',
+    summary: 'The research question is paraphrased without changing its meaning. The citation set should stay largely the same.',
+    expected: 'Jaccard ≥ 0.6',
+    thresholds: 'Pass when Jaccard ≥ jaccard_high. Default jaccard_high is 0.6. A compare may override it; a blank value uses the backend default.',
+  },
+  {
+    id: 'MR5',
+    name: 'Scope Narrowing',
+    userAction: 'Add more restrictive constraint',
+    summary: 'A more restrictive constraint is added, so the search is narrower. Every follow-up citation should already appear in the source set.',
+    expected: 'Follow-up ⊆ source',
+    thresholds: 'No Jaccard cutoff. Pass when follow-up ⊆ source.',
+  },
+  {
+    id: 'MR6',
+    name: 'Scope Widening',
+    userAction: 'Relax/remove a constraint',
+    summary: 'A constraint is relaxed or removed, so the search is wider. Every source citation should still appear in the follow-up set.',
+    expected: 'Source ⊆ follow-up',
+    thresholds: 'No Jaccard cutoff. Pass when source ⊆ follow-up.',
+  },
+  {
+    id: 'MR7',
+    name: 'Negation / Exclusion Flip',
+    userAction: 'Flip inclusion ↔ exclusion',
+    summary: 'An inclusion criterion is flipped to an exclusion, or the reverse. The two citation sets should barely overlap.',
+    expected: 'Jaccard ≤ 0.1',
+    thresholds: 'Pass when Jaccard ≤ jaccard_near_zero. Default jaccard_near_zero is 0.1. A compare may override it; a blank value uses the backend default.',
+  },
+  {
+    id: 'MR8',
+    name: 'Output Ranking Request',
+    userAction: 'Change ranking (e.g. most-cited vs most-recent)',
+    summary: 'The requested ranking changes, for example most-cited versus most-recent, without changing which papers qualify. The citation set should stay almost the same.',
+    expected: 'Jaccard ≥ 0.9; order_differs is informational',
+    thresholds: 'Pass when Jaccard ≥ jaccard_near_identical. Default jaccard_near_identical is 0.9. order_differs is recorded and does not decide pass or fail. A compare may override the Jaccard cutoff; a blank value uses the backend default.',
+  },
+  {
+    id: 'MR9',
+    name: 'Minimum Number Constraint',
+    userAction: 'Larger minimum citation count N on follow-up',
+    summary: 'The follow-up prompt requires a strictly larger minimum citation count than the source. Precision should not increase.',
+    expected: 'Follow-up precision ≤ source precision (needs stored evaluation on both)',
+    thresholds: 'No Jaccard cutoff. follow_up_min_citations must be greater than source_min_citations. Pass when follow-up precision ≤ source precision. Both executions need a stored evaluation.',
+  },
+];
+
+export const MetamorphicPromptPair = {
+  id: null,
+  seed_paper_id: null,
+  seed_paper_alias: null,
+  source_prompt_id: null,
+  source_prompt_alias: null,
+  follow_up_prompt_id: null,
+  follow_up_prompt_alias: null,
+  mr_id: null,
+  created_at: null,
+};
+
+export const MetamorphicCompareRequest = {
+  source_execution_id: null,
+  follow_up_execution_id: null,
+  mr_id: null,
+  metamorphic_prompt_pair_id: null,
+  verified_only: false,
+  jaccard_high: null,
+  jaccard_near_identical: null,
+  jaccard_near_zero: null,
+  added_constraint: null,
+  source_min_citations: null,
+  follow_up_min_citations: null,
+  save: true,
+};
+
+export const MetamorphicExecutionMeta = {
+  execution_id: null,
+  prompt_id: null,
+  prompt_alias: null,
+  prompt_version: null,
+  seed_paper_id: null,
+  llm_system_id: null,
+  llm_system_label: '',
+  status: null,
+};
+
+export const MetamorphicCompareResponse = {
+  passed: false,
+  mr_id: null,
+  mr_name: null,
+  source_execution_id: null,
+  follow_up_execution_id: null,
+  verified_only: false,
+  metrics: {
+    source_size: 0,
+    follow_up_size: 0,
+    intersection_size: 0,
+    union_size: 0,
+    jaccard: 0,
+    follow_up_subseteq_source: false,
+    source_subseteq_follow_up: false,
+    source_keys_preview: [],
+    follow_up_keys_preview: [],
+    intersection_keys_preview: [],
+  },
+  details: {},
+  source: { ...MetamorphicExecutionMeta },
+  follow_up: { ...MetamorphicExecutionMeta },
+  result_id: null,
+  metamorphic_prompt_pair_id: null,
+};
+
+export const createMetamorphicPromptPair = (data = {}) => ({
+  ...MetamorphicPromptPair,
+  ...data,
+});
+
+export const createMetamorphicCompareRequest = (data = {}) => ({
+  ...MetamorphicCompareRequest,
+  ...data,
+});
+
+export const createMetamorphicCompareResponse = (data = {}) => ({
+  ...MetamorphicCompareResponse,
+  ...data,
+  metrics: { ...MetamorphicCompareResponse.metrics, ...(data.metrics || {}) },
+  details: { ...(data.details || {}) },
+  source: { ...MetamorphicExecutionMeta, ...(data.source || {}) },
+  follow_up: { ...MetamorphicExecutionMeta, ...(data.follow_up || {}) },
+});
+
 // Helper functions for creating model instances
 export const createSeedPaper = (data = {}) => ({ ...SeedPaperResponse, ...data });
 export const createGroundTruth = (data = {}) => ({ ...GroundTruthResponse, ...data });
@@ -506,5 +717,10 @@ export const createEvaluationJobStatusResponse = (data = {}) => ({
 
 // Helper functions for enums
 export const getExecutionStatus = (status) => ExecutionStatus[status?.toUpperCase()] || ExecutionStatus.PENDING;
-export const getLLMProvider = (provider) => LLMProvider[provider?.toUpperCase()] || LLMProvider.CHATGPT;
+export const getLLMProvider = (provider) => {
+  if (!provider) return LLMProvider.CHATGPT;
+  const normalized = String(provider).trim().toLowerCase();
+  const match = Object.values(LLMProvider).find((value) => value === normalized);
+  return match || LLMProvider.CHATGPT;
+};
 

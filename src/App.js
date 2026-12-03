@@ -16,7 +16,13 @@ import ComparisonProfilesPage from './components/comparisonProfiles/ComparisonPr
 import CitationOcrPage from './components/citationOcr/CitationOcrPage';
 import Footer from './components/layout/Footer';
 import apiService, { buildApiUrl } from './services/api';
-import { AuthoritativeVerificationMode, createWorkflowRequest, LLMProvider } from './models';
+import {
+  AuthoritativeVerificationMode,
+  createWorkflowRequest,
+  EMPTY_LLM_MODELS,
+  getLlmModelsForProvider,
+  LLMProvider,
+} from './models';
 import {
   DEFAULT_LLM_FUNCTION,
   DEFAULT_LLM_SUBSCRIPTION_STATUS,
@@ -283,7 +289,7 @@ function Navigation() {
 function MainDashboard() {
   const [seedPapers, setSeedPapers] = useState([]);
   const [prompts, setPrompts] = useState([]);
-  const [llmModels, setLlmModels] = useState({ chatgpt_models: [], gemini_models: [] });
+  const [llmModels, setLlmModels] = useState(EMPTY_LLM_MODELS);
   const [groundTruthReferences, setGroundTruthReferences] = useState([]);
   const [groundTruthLoadedFor, setGroundTruthLoadedFor] = useState(null);
   const [groundTruthRevision, setGroundTruthRevision] = useState(0);
@@ -362,9 +368,7 @@ function MainDashboard() {
   // Update available models when provider changes
   useEffect(() => {
     if (llmModels) {
-      const models = selectedLlmProvider === LLMProvider.CHATGPT 
-        ? llmModels.chatgpt_models 
-        : llmModels.gemini_models;
+      const models = getLlmModelsForProvider(llmModels, selectedLlmProvider);
       if (models.length > 0 && !models.includes(selectedLlmModel)) {
         setSelectedLlmModel(models[0]);
       }

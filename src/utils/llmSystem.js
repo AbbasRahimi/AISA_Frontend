@@ -3,7 +3,7 @@
  */
 
 export const DEFAULT_LLM_FUNCTION = 'main';
-export const DEFAULT_LLM_SUBSCRIPTION_STATUS = 'unknown';
+export const DEFAULT_LLM_SUBSCRIPTION_STATUS = 'free';
 
 export const LLM_SYSTEM_FUNCTIONS = ['main', 'consensus'];
 export const LLM_SUBSCRIPTION_STATUSES = ['free', 'premium', 'unknown'];
